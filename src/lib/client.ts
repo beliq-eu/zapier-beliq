@@ -19,6 +19,12 @@ export const RETRY_BUDGET_MS = 20_000;
  */
 export const THROTTLE_DELAY_DEFAULT_S = 60;
 
+/**
+ * The shortest wait Zapier is asked for. A `Retry-After: 0` that the SDK has
+ * already retried into would otherwise send the next run straight back into
+ * the same limit.
+ */
+export const THROTTLE_DELAY_MIN_S = 10;
 
 export interface BeliqAuthData {
   apiKey?: string;
@@ -45,35 +51,41 @@ export function createClient(authData: BeliqAuthData, fetchImpl?: typeof fetch):
 }
 
 /**
- * Turn an SDK error into the error Zapier should see. A failure the SDK would
- * have retried, had its budget allowed (an outage, a throttle, a connection lost
- * mid-request), becomes a `ThrottledError`, so Zapier runs the step again after
- * beliq's `Retry-After` instead of failing the run. beliq does not charge a
- * repeat of a charged request within 15 minutes, and the step sends the same
- * bytes again. Every other failure is final: a flat Error whose message carries
- * beliq's error code.
+ * Turn an SDK error into a final Error with a readable message. A
+ * BeliqApiError carries the typed `{ code, message }` from beliq's error
+ * envelope; anything else is surfaced verbatim.
+ */
+export function finalError(error: unknown): Error {
+  if (error instanceof BeliqApiError) {
+    return new Error(error.code ? `${error.message} (${error.code})` : error.message);
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+/** A failure `fetch` threw for the network, which names its cause by a code. */
+function isNetworkFailure(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: unknown } } | undefined)?.cause;
+  return typeof cause?.code === 'string';
+}
+
+/**
+ * Turn a step's SDK error into the error Zapier should see. A beliq answer or a
+ * network failure the SDK would have retried, had its budget allowed (an
+ * outage, a rate limit, a lost connection), becomes a `ThrottledError`, so
+ * Zapier runs the step again after a wait instead of failing the run. beliq
+ * does not charge a repeat of a charged request within 15 minutes, up to 10
+ * repeats, and the step sends the same bytes again. Every other failure is
+ * final, an error of this code's own included.
  */
 export function mapError(z: ZObject, error: unknown): Error {
-  const message =
-    error instanceof BeliqApiError
-      ? error.code
-        ? `${error.message} (${error.code})`
-        : error.message
-      : error instanceof Error
-        ? error.message
-        : String(error);
   const retry = retryClass(error);
-  if (retry === 'budget' || retry === 'count') {
-    const delay =
-      error instanceof BeliqApiError && error.retryAfterSeconds !== undefined
-        ? error.retryAfterSeconds
-        : THROTTLE_DELAY_DEFAULT_S;
-    return new z.errors.ThrottledError(message, delay);
+  const retriable = retry === 'budget' || retry === 'count';
+  if (retriable && (error instanceof BeliqApiError || isNetworkFailure(error))) {
+    const named = error instanceof BeliqApiError ? error.retryAfterSeconds : undefined;
+    const delay = Math.max(named ?? THROTTLE_DELAY_DEFAULT_S, THROTTLE_DELAY_MIN_S);
+    return new z.errors.ThrottledError(finalError(error).message, delay);
   }
-  if (error instanceof BeliqApiError) {
-    return new Error(message);
-  }
-  return error instanceof Error ? error : new Error(message);
+  return finalError(error);
 }
 
 /** Coerce an object or JSON-string value into a non-empty plain object, or undefined. */
