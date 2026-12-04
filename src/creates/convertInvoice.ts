@@ -63,7 +63,7 @@ const perform = async (z: ZObject, bundle: Bundle) => {
   try {
     result = await client.convert(document, options);
   } catch (error) {
-    throw mapError(error);
+    throw mapError(z, error);
   }
 
   const contentType = result.contentType.split(';')[0].trim();

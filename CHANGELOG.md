@@ -5,6 +5,18 @@ to be contiguous: a push of `X.Y.Z` is rejected unless its immediate predecessor
 already exists on the platform. `1.0.0` is therefore the first number this
 integration can carry, and it contains everything built before registration.
 
+## 1.0.6 - 2026-12-04
+
+- A step that meets a beliq outage, a rate limit or a lost connection no
+  longer fails once its own retries are used up. It ends with Zapier's
+  throttled error, and Zapier runs it again later: after the number of
+  seconds beliq names in `Retry-After`, at least 10, or after 60 seconds when
+  beliq names none in seconds. This covers a 502 or a 503, a 429 other than
+  `QUOTA_EXCEEDED` and `DOCUMENT_CEILING_REACHED`, and a connection that
+  failed. beliq does not charge a repeat of a charged request within 15
+  minutes, up to 10 repeats. Every other failure, a 504 included, still fails
+  the step at once, and so does a connection test.
+
 ## 1.0.5 - 2026-11-18
 
 - Convert Invoice no longer has the input **Accept Loss of the French Cadre

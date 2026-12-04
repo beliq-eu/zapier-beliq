@@ -37,7 +37,7 @@ const perform = async (z: ZObject, bundle: Bundle) => {
   try {
     return await client.parse(document, { format });
   } catch (error) {
-    throw mapError(error);
+    throw mapError(z, error);
   }
 };
 

@@ -40,7 +40,7 @@ const perform = async (z: ZObject, bundle: Bundle) => {
   try {
     result = await client.validate(document, { format });
   } catch (error) {
-    throw mapError(error);
+    throw mapError(z, error);
   }
   return validateOutput(result);
 };

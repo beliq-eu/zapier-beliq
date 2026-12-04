@@ -1,6 +1,6 @@
 {
   "name": "zapier-beliq",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "Validate, generate, convert and parse EU e-invoices (XRechnung, ZUGFeRD, Factur-X, Peppol BIS) with the beliq API from Zapier.",
   "keywords": [

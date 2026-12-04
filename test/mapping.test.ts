@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { Bundle, ZObject } from 'zapier-platform-core';
+import zapier, { type Bundle, type ZObject } from 'zapier-platform-core';
 
 // Unit tests for the field-to-SDK mapping in each create. No network: the SDK
 // accepts an injected `fetch`, so we record the outgoing request the create
@@ -76,6 +76,7 @@ function makeZ(stashes: StashCall[]) {
           super(message);
         }
       },
+      ThrottledError: zapier.errors.ThrottledError,
     },
   };
 }
@@ -839,13 +840,13 @@ describe('retry budget', () => {
   });
   const bundle = { authData: AUTH, inputData: { documentText: '<Invoice/>', format: 'ubl' } };
 
-  it('ends at once with beliq\'s error when the Retry-After would pass the budget', async () => {
+  it('hands the outage to Zapier at once when the Retry-After would pass the budget', async () => {
     const recorder: RecordedRequest[] = [];
     const fetchImpl = sequenceFetch([outage(String(RETRY_BUDGET_MS / 1000 + 5)), jsonAnswer(validateRecorded)], recorder);
     const started = Date.now();
-    await expect(withFetch(fetchImpl, () => runPerform(validateInvoice, makeZ([]), bundle))).rejects.toThrow(
-      /DATABASE_UNAVAILABLE/,
-    );
+    const run = withFetch(fetchImpl, () => runPerform(validateInvoice, makeZ([]), bundle));
+    await expect(run).rejects.toBeInstanceOf(zapier.errors.ThrottledError);
+    await expect(run).rejects.toThrow(/DATABASE_UNAVAILABLE/);
     expect(recorder).toHaveLength(1);
     expect(Date.now() - started).toBeLessThan(1000);
   });
