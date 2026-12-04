@@ -13,7 +13,7 @@ const test = async (z: ZObject, bundle: { authData: BeliqAuthData }) => {
     if (error instanceof BeliqApiError && (error.status === 401 || error.status === 403)) {
       throw new z.errors.Error('The beliq API key is invalid.', 'AuthenticationError', error.status);
     }
-    throw mapError(error);
+    throw mapError(z, error);
   }
 };
 

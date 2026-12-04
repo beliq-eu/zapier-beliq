@@ -178,7 +178,7 @@ const perform = async (z: ZObject, bundle: Bundle) => {
   try {
     result = await client.generate(generateInput);
   } catch (error) {
-    throw mapError(error);
+    throw mapError(z, error);
   }
 
   // The envelope always holds the verdict (the API answers it with
