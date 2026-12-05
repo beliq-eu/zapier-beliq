@@ -11,6 +11,10 @@ Four actions:
 
 Every action is powered by the official [`@beliq/sdk`](https://www.npmjs.com/package/@beliq/sdk), so it drives the same tested transport as the rest of the beliq connector family.
 
+## Use it in Zapier
+
+beliq is listed in the Zapier App Directory: [zapier.com/apps/beliq/integrations](https://zapier.com/apps/beliq/integrations). In the Zap editor, add an action step, search for **beliq**, and pick one of the four actions. Nothing needs installing first.
+
 ## Connect your account
 
 Create a **beliq API key** at [dashboard.beliq.eu](https://dashboard.beliq.eu) (API Keys). Paste it into the **API Key** field when connecting. The connection test calls `GET /v1/me`, which returns your account context and consumes no quota.
