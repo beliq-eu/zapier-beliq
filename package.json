@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@beliq/sdk": "^0.7.3",
-    "zapier-platform-core": "19.2.1"
+    "zapier-platform-core": "19.3.0"
   },
   "overrides": {
     "form-data": "^4.0.6",
