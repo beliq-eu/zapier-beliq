@@ -4,7 +4,7 @@ import type { GenerateResult, ParseResult } from '@beliq/sdk';
 import { generateXmlSample, parseRecorded, validateRecorded } from '../src/lib/samples';
 import generatedPdf from '../src/lib/recorded/generate-facturx-pdf.json';
 import generatedXml from '../src/lib/recorded/generate-xrechnung-xml.json';
-import { VALIDATION_FIELDS, type Entry, type Field } from '../src/lib/validationFields';
+import { VALIDATION_FIELDS, VALIDATION_OUTPUT_FIELDS, type Entry, type Field } from '../src/lib/validationFields';
 import { VERDICT_OUTPUT_FIELDS, validateOutput } from '../src/lib/verdict';
 import generatedNoVerify from './fixtures/generate-xrechnung-xml-noverify.json';
 import validatedFrance from './fixtures/live-validate-france-previous.json';
@@ -31,26 +31,29 @@ function valueProblem(path: string, field: Field, value: unknown): string[] {
   return typeof value === want ? [] : [`${path} is a ${typeof value} where its field takes a ${want}`];
 }
 
-function objectProblems(path: string, map: Record<string, Field>, value: unknown): string[] {
+function objectProblems(path: string, map: Record<string, Entry>, value: unknown): string[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [`${path} is not an object`];
   return Object.entries(value).flatMap(([key, child]) => {
-    const field = new Map(Object.entries(map)).get(key);
-    return field ? valueProblem(`${path}.${key}`, field, child) : [`${path}.${key} has no output field`];
+    const entry = new Map(Object.entries(map)).get(key);
+    return entry ? entryProblems(`${path}.${key}`, entry, child) : [`${path}.${key} has no output field`];
   });
+}
+
+function entryProblems(path: string, entry: Entry, value: unknown): string[] {
+  if ('items' in entry) {
+    return Array.isArray(value)
+      ? value.flatMap((item, i) => objectProblems(`${path}[${i}]`, entry.items, item))
+      : [`${path} is not a list`];
+  }
+  if ('object' in entry) return objectProblems(path, entry.object, value);
+  return valueProblem(path, entry, value);
 }
 
 /** What of a Validate Invoice output the output field map does not declare. */
 function shapeProblems(output: object): string[] {
   return Object.entries(output).flatMap(([key, value]) => {
     const entry = OUTPUT_MAP.get(key);
-    if (!entry) return [`${key} has no output field`];
-    if ('items' in entry) {
-      return Array.isArray(value)
-        ? value.flatMap((item, i) => objectProblems(`${key}[${i}]`, entry.items, item))
-        : [`${key} is not a list`];
-    }
-    if ('object' in entry) return objectProblems(key, entry.object, value);
-    return valueProblem(key, entry, value);
+    return entry ? entryProblems(key, entry, value) : [`${key} has no output field`];
   });
 }
 
@@ -59,6 +62,7 @@ const PARSE_KEYS = {
   profileDetected: true,
   invoice: true,
   warnings: true,
+  pdfInput: true,
   profileUrn: true,
   businessProcessId: true,
   franceCtcDetected: true,
@@ -99,6 +103,22 @@ describe('recordings', () => {
       'valid is a string where its field takes a boolean',
       'errors[0].extra has no output field',
       'gained has no output field',
+    ]);
+  });
+
+  it('an issue that carries a code suggestion fits the map, and each part of it is listed', () => {
+    const hint = { value: 'm2', candidates: [{ code: 'MTK', name: 'square metre' }], text: 'm2: MTK (square metre)' };
+    const issue = { ruleId: 'BR-CL-23', severity: 'error', message: 'm', hint };
+    expect(shapeProblems({ errors: [issue], warnings: [issue] })).toEqual([]);
+    expect(shapeProblems({ errors: [{ ...issue, hint: { ...hint, candidates: [{ code: 1 }] } }] })).toEqual([
+      'errors[0].hint.candidates[0].code is a number where its field takes a string',
+    ]);
+    const listed = VALIDATION_OUTPUT_FIELDS.filter(({ key }) => key.startsWith('errors[]hint'));
+    expect(listed).toEqual([
+      { key: 'errors[]hint__value', label: 'Error Hint Rejected Value' },
+      { key: 'errors[]hint__candidates[]code', label: 'Error Hint Suggested Code' },
+      { key: 'errors[]hint__candidates[]name', label: 'Error Hint Suggested Name' },
+      { key: 'errors[]hint__text', label: 'Error Hint Text' },
     ]);
   });
 

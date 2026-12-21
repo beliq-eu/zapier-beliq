@@ -5,6 +5,15 @@ to be contiguous: a push of `X.Y.Z` is rejected unless its immediate predecessor
 already exists on the platform. `1.0.0` is therefore the first number this
 integration can carry, and it contains everything built before registration.
 
+## Unreleased
+
+- Validate Invoice lists the code suggestion beliq attaches to some errors and
+  warnings as fields of its own: **Hint Rejected Value**, **Hint Suggested
+  Code**, **Hint Suggested Name** and **Hint Text**. beliq sends one when it
+  recognises a rejected value, such as the unit short form `m2` on a BR-CL-23
+  finding. beliq never changes the invoice: which code is right depends on what
+  was sold.
+
 ## 1.0.6 - 2026-12-04
 
 - A step that meets a beliq outage, a rate limit or a lost connection no
