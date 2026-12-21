@@ -1,5 +1,5 @@
 import type { PlainOutputField } from 'zapier-platform-core';
-import type { RulesetArtifact, ValidationIssue, ValidationResult } from '@beliq/sdk';
+import type { RulesetArtifact, ValidationHint, ValidationIssue, ValidationResult } from '@beliq/sdk';
 
 export type Field = Omit<PlainOutputField, 'key' | 'children'> & { label: string };
 /**
@@ -7,26 +7,37 @@ export type Field = Omit<PlainOutputField, 'key' | 'children'> & { label: string
  * `list` mutually exclusive, and only checks that for input fields. So each
  * child is declared on its own: `errors[]ruleId` for an item of a list,
  * `pdfInput__attachmentName` for a key of an object, as Zapier flattens them.
+ * The two nest: `errors[]hint__text`.
  */
-export type Entry = Field | { label: string; items: Record<string, Field> } | { label: string; object: Record<string, Field> };
+export type Entry = Field | { label: string; items: Record<string, Entry> } | { label: string; object: Record<string, Entry> };
 type PdfInput = NonNullable<ValidationResult['pdfInput']>;
 
 function flatten(key: string, entry: Entry): PlainOutputField[] {
   const nested = 'items' in entry ? { sep: '[]', map: entry.items } : 'object' in entry ? { sep: '__', map: entry.object } : undefined;
   if (!nested) return [{ key, ...entry }];
-  return Object.entries(nested.map).map(([child, field]) => ({
-    ...field,
-    key: `${key}${nested.sep}${child}`,
-    label: `${entry.label} ${field.label}`,
-  }));
+  return Object.entries(nested.map).flatMap(([child, childEntry]) =>
+    flatten(`${key}${nested.sep}${child}`, { ...childEntry, label: `${entry.label} ${childEntry.label}` }),
+  );
 }
+
+const HINT_CANDIDATE_FIELDS = {
+  code: { label: 'Code' },
+  name: { label: 'Name' },
+} satisfies Record<keyof ValidationHint['candidates'][number], Field>;
+
+const HINT_FIELDS = {
+  value: { label: 'Rejected Value' },
+  candidates: { label: 'Suggested', items: HINT_CANDIDATE_FIELDS },
+  text: { label: 'Text' },
+} satisfies Record<keyof ValidationHint, Entry>;
 
 const ISSUE_FIELDS = {
   ruleId: { label: 'Rule ID' },
   severity: { label: 'Severity' },
   location: { label: 'Location' },
   message: { label: 'Message' },
-} satisfies Record<keyof ValidationIssue, Field>;
+  hint: { label: 'Hint', object: HINT_FIELDS },
+} satisfies Record<keyof ValidationIssue, Entry>;
 
 const ARTIFACT_FIELDS = {
   key: { label: 'Key' },
