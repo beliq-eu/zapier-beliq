@@ -124,3 +124,5 @@ jobs:
 
   guard:
     uses: beliq-eu/.github/.github/workflows/guard.yml@33f95405d38befffbc219e5ff7987228f69c652b # main
+    with:
+      source-paths: src/
